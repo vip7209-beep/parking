@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>뽀띠찾기</title>
 
-<!-- 크롬 및 안드로이드 정식 앱 설치용 Manifest 연결 -->
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -130,7 +129,6 @@
     cursor: pointer; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); margin-top: 8px;
   }
 
-  /* 팝업 모달 공통 */
   .modal-overlay {
     display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,0.85); backdrop-filter: blur(6px);
@@ -147,14 +145,12 @@
   .modal-header h3 { margin: 0; font-size: 17px; }
   .modal-close { background: none; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; padding: 4px; }
 
-  /* 모달 내부 스크롤 영역 (사진이 커져도 버튼이 안 가려지도록 분리) */
   .modal-scroll-body {
     overflow-y: auto;
     flex: 1;
     padding-bottom: 14px;
   }
 
-  /* 모달 하단 고정 저장 버튼 영역 */
   .modal-sticky-footer {
     background: #131b2e;
     padding: 12px 0 22px 0;
@@ -216,7 +212,6 @@
     box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
   }
 
-  /* 원본 사진 확대 라이트박스 */
   #lightboxOverlay {
     display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
     background: rgba(0,0,0,0.92); z-index: 2500;
@@ -328,7 +323,6 @@
       </div>
     </div>
 
-    <!-- 주차 현장 사진 출력 영역 -->
     <div class="photo-preview-wrap" id="mainPhotoWrap" onclick="openLightbox()">
       <img id="mainPhotoImg" src="" alt="주차 위치 사진">
     </div>
@@ -373,7 +367,7 @@
   </div>
 </div>
 
-<!-- 주차 정보 수동 등록 모달 (하단 버튼 고정 처리) -->
+<!-- 주차 정보 수동 등록 모달 -->
 <div id="registerModal" class="modal-overlay">
   <div class="modal-content">
     <div class="modal-header">
@@ -381,7 +375,6 @@
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
 
-    <!-- 스크롤 가능한 본문 영역 -->
     <div class="modal-scroll-body">
       <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">구역 선택</div>
       <div style="display: flex; gap: 8px; margin-bottom:12px;">
@@ -407,7 +400,6 @@
       </div>
     </div>
 
-    <!-- 항상 화면 하단에 고정되는 저장 버튼 -->
     <div class="modal-sticky-footer">
       <button id="saveSubmitBtn" class="submit-btn" onclick="submitParkingData()">
         ✅ 주차 위치 저장하기
@@ -417,7 +409,6 @@
 </div>
 
 <script>
-  // 크롬 정식 앱 설치를 위한 Service Worker 등록
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -477,7 +468,7 @@
     const cleanLabel = label.split("#")[0].trim().toUpperCase();
     let hash = 0;
     for (let i = 0; i < cleanLabel.length; i++) {
-      hash = cleanLabel.charCodeAt(i) + ((hash << 5) - hash);
+      hash = strCharCode(cleanLabel, i) + ((hash << 5) - hash);
     }
     const h = Math.abs(hash * 137) % 360;
     return {
@@ -486,6 +477,7 @@
       bg: `hsla(${h}, 75%, 45%, 0.16)`
     };
   }
+  function strCharCode(s, idx) { return s.charCodeAt(idx); }
 
   function loadCloudMapConfig() {
     fetch(GAS_URL + "?action=getMapConfig")
@@ -568,6 +560,31 @@
     }
   }
 
+  // 회전된 요소의 4개 모서리 좌표를 계산해 대각선 도면도 잘림 없이 뷰포트에 맞춤
+  function getRotatedBounds(it) {
+    const w = it.w || 40;
+    const h = it.h || 40;
+    const rad = ((it.angle || 0) * Math.PI) / 180;
+    const cx = it.x + w / 2;
+    const cy = it.y + h / 2;
+    const corners = [
+      { x: -w / 2, y: -h / 2 },
+      { x: w / 2, y: -h / 2 },
+      { x: w / 2, y: h / 2 },
+      { x: -w / 2, y: h / 2 }
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    corners.forEach(c => {
+      const rx = cx + c.x * Math.cos(rad) - c.y * Math.sin(rad);
+      const ry = cy + c.x * Math.sin(rad) + c.y * Math.cos(rad);
+      minX = Math.min(minX, rx);
+      minY = Math.min(minY, ry);
+      maxX = Math.max(maxX, rx);
+      maxY = Math.max(maxY, ry);
+    });
+    return { minX, minY, maxX, maxY };
+  }
+
   function renderPopupElements(zone) {
     const group = document.getElementById("popupElementsGroup");
     const svg = document.getElementById("popupDetailSvg");
@@ -582,8 +599,11 @@
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     items.forEach(it => {
-      minX = Math.min(minX, it.x); minY = Math.min(minY, it.y);
-      maxX = Math.max(maxX, it.x + (it.w || 40)); maxY = Math.max(maxY, it.y + (it.h || 40));
+      const b = getRotatedBounds(it);
+      minX = Math.min(minX, b.minX);
+      minY = Math.min(minY, b.minY);
+      maxX = Math.max(maxX, b.maxX);
+      maxY = Math.max(maxY, b.maxY);
     });
 
     const pad = 20;
@@ -616,8 +636,9 @@
         }
       }
 
+      const angle = it.angle || 0;
       g.setAttribute("class", `spot-node ${isCar ? 'car-parked' : ''}`);
-      g.setAttribute("transform", `translate(${it.x}, ${it.y})`);
+      g.setAttribute("transform", `translate(${it.x}, ${it.y}) rotate(${angle}, ${it.w / 2}, ${it.h / 2})`);
 
       const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.setAttribute("width", it.w); rect.setAttribute("height", it.h);
@@ -712,14 +733,12 @@
     const recEl = document.getElementById("recommendText");
     if (recEl) recEl.innerText = recText;
 
-    // 현장 사진 출력 처리 (구버전 URL 자동 호환 보정 포함)
     const photoWrap = document.getElementById("mainPhotoWrap");
     const photoImg = document.getElementById("mainPhotoImg");
     const lbImg = document.getElementById("lightboxImg");
 
     if (data.photo && data.photo.length > 20) {
       let photoSrc = data.photo;
-      // 기존 thumbnail URL일 경우 직접 이미지 링크로 변환
       if (photoSrc.includes("thumbnail?sz=w1000&id=")) {
         const fileId = photoSrc.split("id=")[1];
         photoSrc = "https://lh3.googleusercontent.com/d/" + fileId;
@@ -831,7 +850,7 @@
       body: JSON.stringify(payload)
     })
     .then(res => res.json())
-    .then(res => {
+    .then(() => {
       closeModal();
       if(btn) { btn.disabled = false; btn.innerText = "✅ 주차 위치 저장하기"; }
       fetchParkingData();
