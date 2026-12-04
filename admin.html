@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>뽀띠 도면 스튜디오 (프로 에디터 - 자동 색상 매칭)</title>
+<title>뽀띠 도면 스튜디오 (프로 에디터 - 구역 복사 & 클립보드)</title>
 <style>
   :root {
     --bg: #090d16; --panel: #131b2e; --border: #1e293b; --accent: #38bdf8;
@@ -25,6 +25,13 @@
   .zone-btns { display: flex; gap: 6px; }
   .zone-btn { flex: 1; padding: 9px; background: #090d16; border: 1px solid var(--border); color: #94a3b8; border-radius: 8px; font-weight: bold; cursor: pointer; }
   .zone-btn.active { background: #2563eb; color: #fff; border-color: #38bdf8; }
+
+  .zone-copy-btn {
+    width: 100%; padding: 8px; background: rgba(56, 189, 248, 0.12);
+    border: 1px dashed #38bdf8; color: #38bdf8; border-radius: 8px;
+    font-size: 12px; font-weight: bold; cursor: pointer; text-align: center;
+  }
+  .zone-copy-btn:hover { background: rgba(56, 189, 248, 0.25); }
 
   .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .tool-btn { padding: 8px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; text-align: center; }
@@ -86,6 +93,9 @@
     <button class="zone-btn" onclick="switchZone('B')">B 구역</button>
     <button class="zone-btn" onclick="switchZone('C')">C 구역</button>
   </div>
+  
+  <!-- 구역 전체 복사 버튼 -->
+  <button class="zone-copy-btn" onclick="copyFromAnotherZone()">📥 다른 구역 도면 통째로 가져오기</button>
 
   <div style="font-size:12px; color:#94a3b8; font-weight:bold;">요소 생성</div>
   <div class="tool-grid">
@@ -117,6 +127,10 @@
       <button class="action-btn" onclick="rotateSelected()">🔄 가로↔세로 (R)</button>
       <button class="action-btn" onclick="duplicateSelected()">📋 연속 복제 (Ctrl+D)</button>
     </div>
+    <div class="action-grid">
+      <button class="action-btn" style="border-color:#94a3b8; color:#e2e8f0;" onclick="copyToClipboard()">📄 복사 (Ctrl+C)</button>
+      <button class="action-btn" style="border-color:#94a3b8; color:#e2e8f0;" onclick="pasteFromClipboard()">📌 붙여넣기 (Ctrl+V)</button>
+    </div>
     <button class="tool-btn" style="color:#f87171; width:100%; margin-top:6px;" onclick="deleteSelectedItem()">🗑 선택 요소 삭제 (Del)</button>
 
     <div id="propCoords" style="color:#64748b; font-size:11.5px; margin-top:6px;">좌표: X -, Y -</div>
@@ -132,13 +146,11 @@
   </div>
 
   <div style="font-size:11px; color:#64748b; line-height:1.5;">
-    💡 <b>자동 컬러 매칭</b><br>
-    동일한 라벨(예: Q-11, O-11 등)을 입력하면 같은 고유 색상으로 자동 변경됩니다.<br><br>
     ⌨️ <b>단축키 안내</b><br>
-    • <b>R</b>: 가로/세로 회전 (W ↔ H)<br>
+    • <b>Ctrl + C / V</b>: 구역 간 개별 복사/붙여넣기<br>
     • <b>Ctrl + D</b>: 우측으로 자동 간격 복제<br>
-    • <b>Delete</b>: 선택 삭제<br>
-    • 휠 / 우클릭 드래그: 줌 / 팬 이동
+    • <b>R</b>: 가로/세로 회전 (W ↔ H)<br>
+    • <b>Delete</b>: 선택 삭제 / 휠: 줌
   </div>
 
   <button class="save-btn" onclick="saveToCloud()">☁️ 구글 시트로 도면 배포</button>
@@ -170,6 +182,7 @@
   let currentZone = "A";
   let mapData = { "A": [], "B": [], "C": [] };
   let selectedId = null;
+  let clipboardItem = null; // 구역 간 복사/붙여넣기용 클립보드
 
   let zoom = 1.0;
   let panX = 40;
@@ -190,27 +203,21 @@
     applyTransform();
   };
 
-  // 라벨 문자열을 기반으로 고유 색상을 자동 산출하는 해시 함수
   function getLabelColor(label) {
     if (!label || label.trim() === "") {
       return { border: "#ef4444", text: "#fca5a5", bg: "rgba(30, 41, 59, 0.7)" };
     }
-
     let hash = 0;
     const str = label.trim().toUpperCase();
     for (let i = 0; i < str.length; i++) {
       hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
-
-    // 360도 색상환에서 고르게 분산 (황금비 오프셋 적용)
     const h = Math.abs(hash * 137) % 360;
-    
-    // 다크 모드에 최적화된 고대비 네온/파스텔 톤
-    const border = `hsl(${h}, 85%, 62%)`;
-    const text = `hsl(${h}, 95%, 80%)`;
-    const bg = `hsla(${h}, 75%, 45%, 0.16)`;
-
-    return { border, text, bg };
+    return {
+      border: `hsl(${h}, 85%, 62%)`,
+      text: `hsl(${h}, 95%, 80%)`,
+      bg: `hsla(${h}, 75%, 45%, 0.16)`
+    };
   }
 
   function switchZone(z) {
@@ -219,6 +226,70 @@
     document.querySelectorAll(".zone-btn").forEach((b, i) => {
       b.classList.toggle("active", ["A","B","C"][i] === z);
     });
+    updatePropUI();
+    renderElements();
+  }
+
+  // --- 핵심 추가 기능 1: 다른 구역 도면 통째로 가져오기 ---
+  function copyFromAnotherZone() {
+    const otherZones = ["A", "B", "C"].filter(z => z !== currentZone);
+    const sourceZone = prompt(
+      `현재 [${currentZone} 구역]으로 어느 구역의 도면을 가져올까요?\n(${otherZones.join(" 또는 ")} 입력)`
+    );
+    if (!sourceZone) return;
+
+    const target = sourceZone.trim().toUpperCase();
+    if (!otherZones.includes(target)) {
+      alert(`올바른 구역명(${otherZones.join(", ")})을 입력해 주세요.`);
+      return;
+    }
+
+    const sourceList = mapData[target] || [];
+    if (sourceList.length === 0) {
+      alert(`${target} 구역에 복사할 도면 요소가 없습니다.`);
+      return;
+    }
+
+    if (mapData[currentZone] && mapData[currentZone].length > 0) {
+      if (!confirm(`현재 [${currentZone} 구역]에 이미 배치된 요소가 있습니다.\n기존 내용을 덮어쓰고 [${target} 구역] 도면을 가져올까요?`)) {
+        return;
+      }
+    }
+
+    // 모든 요소에 새로운 고유 ID를 부여하여 깊은 복사 (클릭 충돌 방지)
+    const baseTime = Date.now();
+    mapData[currentZone] = sourceList.map((item, idx) => ({
+      ...item,
+      id: `elem_${baseTime}_${idx}`
+    }));
+
+    selectedId = null;
+    updatePropUI();
+    renderElements();
+    alert(`[${target} 구역]의 모든 벽체와 주차칸(${sourceList.length}개)이 [${currentZone} 구역]으로 복사되었습니다!`);
+  }
+
+  // --- 핵심 추가 기능 2: 개별 요소 클립보드 복사 & 붙여넣기 ---
+  function copyToClipboard() {
+    const item = (mapData[currentZone] || []).find(s => s.id === selectedId);
+    if (!item) return;
+    clipboardItem = { ...item };
+  }
+
+  function pasteFromClipboard() {
+    if (!clipboardItem) {
+      alert("복사된 요소가 없습니다. 먼저 요소를 선택하고 Ctrl+C를 눌러주세요.");
+      return;
+    }
+    const newId = "elem_" + Date.now();
+    const pasted = {
+      ...clipboardItem,
+      id: newId,
+      x: clipboardItem.x + 20,
+      y: clipboardItem.y + 20
+    };
+    mapData[currentZone].push(pasted);
+    selectedId = newId;
     updatePropUI();
     renderElements();
   }
@@ -244,26 +315,10 @@
     mapData["A"] = [
       { id: "g1", type: "machinery", name: "기계실", x: 140, y: 380, w: 220, h: 320 },
       { id: "g2", type: "ev_hall", name: "110동 EV 홀 (1·2호)", x: 320, y: 740, w: 200, h: 100 },
-      { id: "s1", type: "spot", name: "O-9", x: 140, y: 140, w: 50, h: 60 },
-      { id: "s2", type: "spot", name: "Q-9", x: 320, y: 140, w: 50, h: 60 },
-      { id: "s3", type: "spot", name: "O-10", x: 140, y: 210, w: 50, h: 60 },
-      { id: "s4", type: "spot", name: "Q-10", x: 320, y: 210, w: 50, h: 60 },
-      { id: "s5", type: "spot", name: "R-9", x: 700, y: 140, w: 50, h: 60 },
-      { id: "s6", type: "spot", name: "S-9", x: 840, y: 140, w: 50, h: 60 },
-      { id: "s7", type: "spot", name: "U-9", x: 980, y: 140, w: 50, h: 60 },
-      { id: "s8", type: "spot", name: "O-11", x: 380, y: 380, w: 60, h: 50 },
-      { id: "s9", type: "spot", name: "Q-11", x: 540, y: 460, w: 50, h: 50 },
-      { id: "s10", type: "spot", name: "R-11", x: 700, y: 380, w: 50, h: 50 },
-      { id: "s11", type: "spot", name: "R-13", x: 700, y: 560, w: 50, h: 50 }
+      { id: "s1", type: "spot", name: "O-9", x: 140, y: 140, w: 50, h: 60 }
     ];
-    mapData["B"] = [
-      { id: "b1", type: "spot", name: "M-14", x: 200, y: 160, w: 60, h: 55 },
-      { id: "b2", type: "spot", name: "M-16", x: 380, y: 160, w: 60, h: 55 }
-    ];
-    mapData["C"] = [
-      { id: "c1", type: "spot", name: "C-01", x: 220, y: 160, w: 55, h: 50 },
-      { id: "c2", type: "spot", name: "C-02", x: 220, y: 220, w: 55, h: 50 }
-    ];
+    mapData["B"] = [];
+    mapData["C"] = [];
   }
 
   function addItem(type) {
@@ -347,7 +402,6 @@
       let textColor = "#e2e8f0";
 
       if (item.type === "spot") {
-        // 라벨 기반 자동 색상 계산
         const colorSet = getLabelColor(item.name);
         rect.setAttribute("fill", colorSet.bg);
         rect.setAttribute("stroke", colorSet.border);
@@ -482,6 +536,12 @@
       } else if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
         duplicateSelected();
+      } else if (e.ctrlKey && (e.key === "c" || e.key === "C")) {
+        e.preventDefault();
+        copyToClipboard();
+      } else if (e.ctrlKey && (e.key === "v" || e.key === "V")) {
+        e.preventDefault();
+        pasteFromClipboard();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelectedItem();
       }
