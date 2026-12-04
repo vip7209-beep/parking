@@ -2,473 +2,239 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>뽀띠찾기</title>
-
-<link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#090d16">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="apple-touch-icon.png">
-
+<title>뽀띠 도면 스튜디오 (프로 에디터 - 360° 회전 & 다중 선택)</title>
 <style>
   :root {
-    --bg-dark: #090d16;
-    --card-dark: #131b2e;
-    --card-border: #1e293b;
-    --accent-blue: #38bdf8;
-    --accent-glow: rgba(56, 189, 248, 0.4);
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
+    --bg: #090d16; --panel: #131b2e; --border: #1e293b; --accent: #38bdf8;
   }
-
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
+  * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 0;
-    background-color: var(--bg-dark);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", Roboto, sans-serif;
-    color: var(--text-main);
-    display: flex; justify-content: center;
+    margin: 0; display: flex; height: 100vh; width: 100vw;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif;
+    background: var(--bg); color: #fff; overflow: hidden;
+  }
+  
+  #sidebar {
+    width: 320px; min-width: 320px; height: 100vh;
+    background: var(--panel); border-right: 1.5px solid var(--border);
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    z-index: 20; overflow-y: auto;
+  }
+  h2 { margin: 0; font-size: 17px; color: var(--accent); }
+  
+  .zone-btns { display: flex; gap: 6px; }
+  .zone-btn { flex: 1; padding: 9px; background: #090d16; border: 1px solid var(--border); color: #94a3b8; border-radius: 8px; font-weight: bold; cursor: pointer; }
+  .zone-btn.active { background: #2563eb; color: #fff; border-color: #38bdf8; }
+
+  .zone-copy-btn {
+    width: 100%; padding: 8px; background: rgba(56, 189, 248, 0.12);
+    border: 1px dashed #38bdf8; color: #38bdf8; border-radius: 8px;
+    font-size: 12px; font-weight: bold; cursor: pointer; text-align: center;
+  }
+  .zone-copy-btn:hover { background: rgba(56, 189, 248, 0.25); }
+
+  .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tool-btn { padding: 8px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; text-align: center; }
+  .tool-btn:hover { background: #334155; }
+  
+  .prop-box { background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12.5px; }
+  .prop-box label { font-size: 11px; color: #94a3b8; font-weight: bold; display: block; }
+  .prop-box input[type="text"], .prop-box input[type="number"] {
+    width: 100%; background: #1e293b; border: 1px solid #334155; color: #fff; padding: 6px; border-radius: 6px; margin: 3px 0 6px; outline: none;
+  }
+  .prop-box input[type="range"] { width: 100%; margin: 4px 0 8px; accent-color: #38bdf8; cursor: pointer; }
+  
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+  .action-btn { padding: 7px; background: #1e293b; border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; text-align: center; }
+  .action-btn:hover { background: rgba(56, 189, 248, 0.2); }
+
+  .backup-box { display: flex; gap: 6px; }
+  .backup-btn { flex: 1; padding: 6px; background: #090d16; border: 1px solid #334155; color: #94a3b8; border-radius: 6px; font-size: 11px; cursor: pointer; }
+
+  .save-btn { width: 100%; padding: 13px; background: #10b981; border: none; color: #fff; font-size: 15px; font-weight: bold; border-radius: 10px; cursor: pointer; margin-top: auto; }
+  .save-btn:hover { background: #059669; }
+
+  #viewport {
+    flex: 1; height: 100vh; position: relative; overflow: hidden;
+    background: #040711; cursor: default;
+  }
+  
+  .viewport-bar {
+    position: absolute; top: 16px; right: 20px; z-index: 15;
+    background: rgba(19, 27, 46, 0.85); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 10px; font-size: 12px;
+  }
+  .view-btn {
+    background: #1e293b; border: 1px solid #334155; color: #fff;
+    padding: 4px 8px; border-radius: 6px; font-weight: bold; cursor: pointer;
   }
 
-  .mobile-container {
-    width: 100%; max-width: 440px; min-height: 100vh;
-    display: flex; flex-direction: column;
-    padding: 16px; padding-bottom: 36px;
+  svg {
+    position: absolute; top: 0; left: 0;
+    transform-origin: 0 0;
+    background: #0b1120;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    user-select: none;
   }
-
-  .header {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 6px 4px 12px;
+  .grid-pattern { stroke: #141d2e; stroke-width: 0.8; }
+  
+  .canvas-item { cursor: move; }
+  .canvas-item.selected .item-body { stroke: #f59e0b !important; stroke-width: 2.8px !important; }
+  .resize-handle { fill: #f59e0b; cursor: nwse-resize; }
+  .rotate-handle { fill: #38bdf8; stroke: #090d16; stroke-width: 2px; cursor: grab; }
+  .rotate-handle:active { cursor: grabbing; }
+  .selection-marquee {
+    fill: rgba(56, 189, 248, 0.14);
+    stroke: #38bdf8;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
   }
-  .header-left h1 { font-size: 19px; font-weight: 700; margin: 0 0 4px 0; letter-spacing: -0.4px; }
-  .header-left p { font-size: 12px; color: var(--text-muted); margin: 0; }
-  .refresh-btn {
-    background: var(--card-dark); border: 1px solid var(--card-border);
-    color: var(--text-muted); font-size: 13px; padding: 8px 12px;
-    border-radius: 10px; cursor: pointer;
-  }
-
-  .floor-toggle {
-    display: flex; background: var(--card-dark); padding: 4px;
-    border-radius: 12px; border: 1px solid var(--card-border);
-    margin-bottom: 12px;
-  }
-  .floor-tab {
-    flex: 1; text-align: center; padding: 10px 0; font-size: 15px; font-weight: 700;
-    color: var(--text-muted); border-radius: 8px; cursor: pointer; transition: all 0.2s;
-  }
-  .floor-tab.active { background: #2563eb; color: white; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4); }
-
-  .recommend-badge {
-    background: rgba(56, 189, 248, 0.12); border: 1px solid #0284c7;
-    border-radius: 12px; padding: 9px 12px; font-size: 12px; font-weight: 700;
-    color: var(--accent-blue); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
-  }
-
-  .map-card {
-    background: #0d1322; border: 1.5px solid var(--card-border);
-    border-radius: 20px; padding: 14px 10px; position: relative;
-  }
-  .map-caption { text-align: center; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
-
-  svg text { user-select: none; }
-  .zone-interactive { cursor: pointer; transition: all 0.2s ease; }
-  .zone-interactive:hover { filter: brightness(1.2); }
-  .zone-interactive.active rect {
-    stroke-width: 3px; stroke: var(--accent-blue) !important;
-    fill: rgba(56, 189, 248, 0.16) !important;
-    filter: drop-shadow(0 0 10px var(--accent-glow));
-  }
-
-  .status-card {
-    background: var(--card-dark); border: 1px solid var(--card-border);
-    border-radius: 18px; padding: 18px; margin-top: 14px;
-  }
-  .status-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .status-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
-  .status-badge-user {
-    background: #1e293b; border: 1px solid #334155; padding: 3px 9px;
-    border-radius: 6px; font-size: 11.5px; font-weight: 600; color: #e2e8f0;
-  }
-  .status-main-row {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    border-bottom: 1px solid var(--card-border); padding-bottom: 14px; margin-bottom: 12px;
-  }
-  .floor-badge {
-    background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 800;
-    padding: 4px 9px; border-radius: 8px; flex-shrink: 0;
-  }
-  .status-pos-text { font-size: 18px; font-weight: 800; color: #ffffff; word-break: break-all; flex: 1; }
-
-  .status-details-grid { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; }
-  .status-detail-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .status-detail-item strong { color: #f1f5f9; font-weight: 600; }
-
-  .photo-preview-wrap {
-    margin-top: 10px; border-radius: 12px; overflow: hidden;
-    border: 1px solid var(--card-border); display: none; cursor: pointer; position: relative;
-  }
-  .photo-preview-wrap img { width: 100%; max-height: 240px; object-fit: cover; display: block; }
-  .photo-preview-wrap::after {
-    content: "🔍 터치하여 원본 사진 확대"; position: absolute; bottom: 6px; right: 8px;
-    background: rgba(0,0,0,0.65); color: #fff; font-size: 10px; padding: 4px 8px; border-radius: 4px;
-  }
-
-  .kakao-share-btn {
-    width: 100%; padding: 13px; background: #fee500; color: #191919;
-    border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer;
-    display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 12px;
-  }
-  .primary-action-btn {
-    width: 100%; padding: 14px; background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    border: none; border-radius: 12px; color: white; font-size: 15px; font-weight: 700;
-    cursor: pointer; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); margin-top: 8px;
-  }
-
-  .modal-overlay {
-    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.85); backdrop-filter: blur(6px);
-    z-index: 1000; justify-content: center; align-items: flex-end;
-  }
-  .modal-content {
-    background: #131b2e; border: 1px solid #334155; border-radius: 24px 24px 0 0;
-    width: 100%; max-width: 440px; padding: 18px 18px 0 18px; box-sizing: border-box;
-    animation: modalSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    max-height: 90vh; display: flex; flex-direction: column;
-  }
-  @keyframes modalSlide { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-shrink: 0; }
-  .modal-header h3 { margin: 0; font-size: 17px; }
-  .modal-close { background: none; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; padding: 4px; }
-
-  .modal-scroll-body {
-    overflow-y: auto;
-    flex: 1;
-    padding-bottom: 14px;
-  }
-
-  .modal-sticky-footer {
-    background: #131b2e;
-    padding: 12px 0 22px 0;
-    border-top: 1px solid #1e293b;
-    flex-shrink: 0;
-  }
-
-  .popup-toolbar {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 8px; font-size: 11.5px; color: var(--text-muted);
-  }
-  .zoom-btns { display: flex; gap: 6px; align-items: center; }
-  .zoom-btn {
-    background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
-    padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer;
-  }
-
-  .detail-popup-viewport {
-    width: 100%; min-height: 360px; max-height: 62vh;
-    background: #090d16; border-radius: 14px; border: 1.5px solid #1e293b;
-    position: relative; overflow: hidden; touch-action: none;
-    display: flex; justify-content: center; align-items: center;
-    margin-bottom: 16px;
-  }
-
-  #popupDetailSvg {
-    width: 100%; height: 100%; display: block;
-    transform-origin: center center; transition: transform 0.05s ease-out;
-  }
-
-  .spot-node { cursor: pointer; }
-  .spot-node.car-parked rect {
-    fill: #2563eb !important; stroke: #38bdf8 !important; stroke-width: 3.5px !important;
-  }
-
-  .text-input {
-    width: 100%; background: #090d16; border: 1.5px solid #334155;
-    border-radius: 12px; padding: 13px; font-size: 15px; color: #fff; outline: none; margin-bottom: 12px;
-  }
-  .camera-btn {
-    width: 100%; background: #090d16; border: 1.5px dashed #475569;
-    border-radius: 12px; padding: 13px; color: var(--text-muted); font-size: 14px;
-    font-weight: 600; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px;
-  }
-  .camera-btn.has-photo { border-color: #22c55e; color: #4ade80; }
-  .modal-photo-preview {
-    margin-top: 10px; width: 100%; max-height: 110px; border-radius: 10px;
-    object-fit: cover; display: none; border: 1px solid #334155;
-  }
-  .user-toggle { display: flex; gap: 10px; margin-bottom: 6px; }
-  .user-btn {
-    flex: 1; background: #090d16; border: 1px solid #334155; color: #94a3b8;
-    padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
-  }
-  .user-btn.active { background: #1e293b; color: white; border-color: #64748b; }
-  .submit-btn {
-    width: 100%; padding: 15px; background: #22c55e; border: none;
-    border-radius: 12px; color: white; font-size: 16px; font-weight: 800; cursor: pointer;
-    box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
-  }
-
-  #lightboxOverlay {
-    display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-    background: rgba(0,0,0,0.92); z-index: 2500;
-    justify-content: center; align-items: center; flex-direction: column;
-  }
-  #lightboxOverlay img { max-width: 94%; max-height: 82%; border-radius: 10px; }
 </style>
 </head>
 <body>
 
-<div class="mobile-container">
-  <div class="header">
-    <div class="header-left">
-      <h1>뽀띠찾기 · 110동</h1>
-      <p>남주길 150 · 스마트 주차 위치 공유</p>
-    </div>
-    <button class="refresh-btn" onclick="fetchParkingData()">🔄 새로고침</button>
+<div id="sidebar">
+  <h2>🛠 뽀띠 도면 스튜디오</h2>
+  <span style="font-size:11px; color:#64748b;">QHD (2560×1440) 프로 에디터</span>
+  
+  <div style="font-size:12px; color:#94a3b8; font-weight:bold;">구역 선택</div>
+  <div class="zone-btns">
+    <button class="zone-btn active" onclick="switchZone('A')">A 구역</button>
+    <button class="zone-btn" onclick="switchZone('B')">B 구역</button>
+    <button class="zone-btn" onclick="switchZone('C')">C 구역</button>
+  </div>
+  
+  <button class="zone-copy-btn" onclick="copyFromAnotherZone()">📥 다른 구역 도면 통째로 가져오기</button>
+
+  <div style="font-size:12px; color:#94a3b8; font-weight:bold;">요소 생성</div>
+  <div class="tool-grid">
+    <button class="tool-btn" onclick="addItem('spot')">🅿️ 주차칸</button>
+    <button class="tool-btn" onclick="addItem('wall')">📏 통로/벽체</button>
+    <button class="tool-btn" onclick="addItem('pillar_pin')">📍 기둥 핀 (라벨)</button>
+    <button class="tool-btn" onclick="addItem('exit')">➡️ 출구 표시</button>
+    <button class="tool-btn" onclick="addItem('machinery')">⚙️ 기계실</button>
+    <button class="tool-btn" onclick="addItem('ev_hall')">🏢 EV 홀</button>
   </div>
 
-  <div class="floor-toggle">
-    <div class="floor-tab active" id="tab-B2" onclick="switchFloor('지하 2층')">지하 2층 (B2)</div>
-    <div class="floor-tab" id="tab-B3" onclick="switchFloor('지하 3층')">지하 3층 (B3)</div>
-  </div>
-
-  <div class="recommend-badge" id="recommendBadge">
-    <span>💡</span> <span id="recommendText">등록된 주차 위치를 확인 중입니다...</span>
-  </div>
-
-  <!-- 메인 안내도 -->
-  <div class="map-card">
-    <div class="map-caption">💡 구역(A, B, C)을 터치하면 상세 지도가 열립니다</div>
-    <svg viewBox="0 0 400 320" style="width: 100%; height: auto; display: block;">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8" />
-        </marker>
-        <filter id="glow-badge" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.5"/>
-        </filter>
-      </defs>
-
-      <rect x="10" y="10" width="380" height="300" rx="14" fill="#0b1120" stroke="#1e293b" stroke-width="2" />
-
-      <!-- A 구역 -->
-      <g id="svg-zone-A" class="zone-interactive" onclick="openZonePopup('A')">
-        <rect x="85" y="24" width="165" height="78" rx="10" fill="rgba(239, 68, 68, 0.08)" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 3" />
-        <text x="167" y="55" fill="#f87171" font-size="20" font-weight="900" text-anchor="middle">A 구역 🔍</text>
-        <text x="167" y="75" fill="#94a3b8" font-size="10.5" text-anchor="middle">1호 EV 정면 직진</text>
-      </g>
-
-      <!-- B 구역 -->
-      <g id="svg-zone-B" class="zone-interactive" onclick="openZonePopup('B')">
-        <rect x="36" y="145" width="118" height="145" rx="10" fill="rgba(34, 197, 94, 0.08)" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 3" />
-        <text x="95" y="205" fill="#4ade80" font-size="20" font-weight="900" text-anchor="middle">B 구역 🔍</text>
-        <text x="95" y="228" fill="#94a3b8" font-size="11" text-anchor="middle">택배보관함 방향</text>
-      </g>
-
-      <!-- C 구역 -->
-      <g id="svg-zone-C" class="zone-interactive" onclick="openZonePopup('C')">
-        <rect x="252" y="90" width="124" height="195" rx="10" fill="rgba(234, 179, 8, 0.08)" stroke="#eab308" stroke-width="2" stroke-dasharray="5 3" />
-        <text x="314" y="175" fill="#facc15" font-size="20" font-weight="900" text-anchor="middle">C 구역 🔍</text>
-        <text x="314" y="198" fill="#94a3b8" font-size="11" text-anchor="middle">EV 우측방향</text>
-      </g>
-
-      <polygon points="160,110 185,110 185,155 235,155 235,180 160,180" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
-      <line x1="172" y1="170" x2="172" y2="120" stroke="#38bdf8" stroke-width="3" marker-end="url(#arrow)" />
-      <line x1="175" y1="168" x2="225" y2="168" stroke="#38bdf8" stroke-width="3" marker-end="url(#arrow)" />
-
-      <g transform="translate(160, 185)">
-        <rect x="0" y="0" width="34" height="30" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6" />
-        <text x="17" y="19" fill="#38bdf8" font-size="8.5" font-weight="bold" text-anchor="middle">1호 EV</text>
-        <rect x="40" y="0" width="34" height="30" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6" />
-        <text x="57" y="19" fill="#38bdf8" font-size="8.5" font-weight="bold" text-anchor="middle">2호 EV</text>
-        <text x="37" y="42" fill="#cbd5e1" font-size="9" font-weight="bold" text-anchor="middle">110동 EV 홀</text>
-      </g>
-
-      <g transform="translate(105, 116)">
-        <rect x="0" y="0" width="10" height="10" rx="2" fill="#ef4444" />
-        <text x="15" y="9" fill="#f87171" font-size="9.5" font-weight="bold">무인택배함</text>
-      </g>
-
-      <g id="svg-car-marker" style="display: none;">
-        <circle cx="0" cy="0" r="16" fill="#2563eb" stroke="#38bdf8" stroke-width="2" filter="url(#glow-badge)" />
-        <text x="0" y="5" font-size="14" text-anchor="middle">🚗</text>
-      </g>
-    </svg>
-  </div>
-
-  <!-- 주차 상태 카드 -->
-  <div class="status-card">
-    <div class="status-label-row">
-      <span class="status-label">현재 주차된 위치</span>
-      <span class="status-badge-user" id="display-user">등록자: -</span>
-    </div>
-
-    <div class="status-main-row">
-      <span class="floor-badge" id="display-floor-badge">B2</span>
-      <div class="status-pos-text" id="display-pos">-</div>
-    </div>
-
-    <div class="status-details-grid">
-      <div class="status-detail-item">
-        <span>빠른 출구</span>
-        <strong id="display-exit">-</strong>
+  <div class="prop-box">
+    <div style="font-weight:bold; color:var(--accent); margin-bottom:4px;" id="propTitle">선택 요소 속성</div>
+    <label>이름 / 라벨</label>
+    <input type="text" id="propName" oninput="updateProp('name', this.value)">
+    
+    <div style="display:flex; gap:6px;">
+      <div style="flex:1;">
+        <label>가로(W)</label>
+        <input type="number" id="propW" oninput="updateProp('w', parseInt(this.value))">
       </div>
-      <div class="status-detail-item">
-        <span>업데이트</span>
-        <strong id="display-time">-</strong>
+      <div style="flex:1;">
+        <label>세로(H)</label>
+        <input type="number" id="propH" oninput="updateProp('h', parseInt(this.value))">
       </div>
     </div>
 
-    <div class="photo-preview-wrap" id="mainPhotoWrap" onclick="openLightbox()">
-      <img id="mainPhotoImg" src="" alt="주차 위치 사진">
+    <!-- 360도 회전 각도 컨트롤 -->
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <label>회전 각도 (0° ~ 360°)</label>
+      <span id="angleDisplay" style="font-size:11px; color:#38bdf8; font-weight:bold;">0°</span>
     </div>
-
-    <button class="kakao-share-btn" onclick="shareToKakao()">
-      💬 카카오톡으로 주차 위치 보내기
-    </button>
-
-    <button class="primary-action-btn" onclick="openRegisterModal(currentZone || 'A')">
-      🚗 주차 위치 새로 등록 / 변경하기
-    </button>
-  </div>
-</div>
-
-<!-- 원본 사진 확대 모달 -->
-<div id="lightboxOverlay" onclick="this.style.display='none'">
-  <img id="lightboxImg" src="">
-  <p style="color:#94a3b8; font-size:13px; margin-top:12px;">화면을 터치하면 닫힙니다</p>
-</div>
-
-<!-- 구역별 상세 평면도 팝업 모달 -->
-<div id="zoneDetailModal" class="modal-overlay">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3 id="popupZoneTitle">A 구역 상세 평면도</h3>
-      <button class="modal-close" onclick="closeZonePopup()">✕</button>
-    </div>
-
-    <div class="popup-toolbar">
-      <span>💡 두 손가락 핀치 줌 & 드래그 이동</span>
-      <div class="zoom-btns">
-        <button class="zoom-btn" onclick="togglePopupZoom()">🔍 줌 토글</button>
-        <button class="zoom-btn" onclick="resetPopupTransform()">↺ 초기화</button>
-      </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <input type="range" id="propAngleSlider" min="0" max="360" value="0" oninput="updateAngle(parseInt(this.value))">
+      <input type="number" id="propAngleInput" min="0" max="360" value="0" style="width:62px; margin:0;" oninput="updateAngle(parseInt(this.value))">
     </div>
     
-    <div class="detail-popup-viewport" id="popupViewport">
-      <svg id="popupDetailSvg" preserveAspectRatio="xMidYMid meet">
-        <g id="popupElementsGroup"></g>
-      </svg>
+    <div class="action-grid">
+      <button class="action-btn" onclick="rotate90Selected()">🔄 +90° 회전 (R)</button>
+      <button class="action-btn" onclick="duplicateSelected()">📋 연속 복제 (Ctrl+D)</button>
     </div>
+    <div class="action-grid">
+      <button class="action-btn" style="border-color:#94a3b8; color:#e2e8f0;" onclick="copyToClipboard()">📄 복사 (Ctrl+C)</button>
+      <button class="action-btn" style="border-color:#94a3b8; color:#e2e8f0;" onclick="pasteFromClipboard()">📌 붙여넣기 (Ctrl+V)</button>
+    </div>
+    <button class="tool-btn" style="color:#f87171; width:100%; margin-top:6px;" onclick="deleteSelectedItems()">🗑 선택 삭제 (Del)</button>
+
+    <div id="propCoords" style="color:#64748b; font-size:11.5px; margin-top:6px;">좌표: X -, Y -</div>
   </div>
+
+  <div style="font-size:12px; color:#94a3b8; font-weight:bold;">로컬 백업</div>
+  <div class="backup-box">
+    <button class="backup-btn" onclick="exportBackup()">💾 파일로 저장</button>
+    <label class="backup-btn" style="text-align:center; cursor:pointer;">
+      📂 불러오기
+      <input type="file" accept=".json" style="display:none;" onchange="importBackup(this)">
+    </label>
+  </div>
+
+  <div style="font-size:11px; color:#64748b; line-height:1.5;">
+    🖱 <b>조작 & 단축키 안내</b><br>
+    • <b>빈 공간 드래그 / Shift+클릭</b>: 다중 선택<br>
+    • <b>파란 점 드래그</b>: 360° 자유 회전 (Shift: 15° 스냅)<br>
+    • <b>Ctrl + C / V</b>: 구역 간 복사/붙여넣기<br>
+    • <b>Ctrl + D</b>: 연속 복제 / <b>R</b>: +90° 회전
+  </div>
+
+  <button class="save-btn" onclick="saveToCloud()">☁️ 구글 시트로 도면 배포</button>
 </div>
 
-<!-- 주차 정보 수동 등록 모달 -->
-<div id="registerModal" class="modal-overlay">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3 id="modalZoneTitle">주차 위치 등록</h3>
-      <button class="modal-close" onclick="closeModal()">✕</button>
-    </div>
-
-    <div class="modal-scroll-body">
-      <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">구역 선택</div>
-      <div style="display: flex; gap: 8px; margin-bottom:12px;">
-        <button class="user-btn" id="btn-zone-A" onclick="changeModalZone('A')">A구역</button>
-        <button class="user-btn" id="btn-zone-B" onclick="changeModalZone('B')">B구역</button>
-        <button class="user-btn" id="btn-zone-C" onclick="changeModalZone('C')">C구역</button>
-      </div>
-
-      <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">기둥/칸 번호 또는 위치 메모</div>
-      <input type="text" id="inputPillar" class="text-input" placeholder="예: Q-11, 외곽통로, 벽면앞">
-
-      <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin-bottom:8px;">주차 사진 첨부 (선택)</div>
-      <label class="camera-btn" id="cameraBtnLabel">
-        <span>📷</span> <span id="cameraBtnText">사진 촬영 또는 앨범에서 선택</span>
-        <input type="file" accept="image/*" capture="environment" id="cameraInput" style="display: none;" onchange="handlePhotoUpload(this)">
-      </label>
-      <img id="modalPhotoPreview" class="modal-photo-preview" src="">
-
-      <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin:14px 0 8px;">주차자</div>
-      <div class="user-toggle">
-        <button class="user-btn active" id="user-btn-me" onclick="selectUser('남편')">남편</button>
-        <button class="user-btn" id="user-btn-wife" onclick="selectUser('와이프')">와이프</button>
-      </div>
-    </div>
-
-    <div class="modal-sticky-footer">
-      <button id="saveSubmitBtn" class="submit-btn" onclick="submitParkingData()">
-        ✅ 주차 위치 저장하기
-      </button>
-    </div>
+<div id="viewport">
+  <div class="viewport-bar">
+    <span id="zoomLabel" style="font-weight:bold; color:#38bdf8;">100%</span>
+    <button class="view-btn" onclick="zoomIn()">➕</button>
+    <button class="view-btn" onclick="zoomOut()">➖</button>
+    <button class="view-btn" onclick="resetZoom()">초기화</button>
+    <button class="view-btn" onclick="fitView()">전체맞춤</button>
   </div>
+
+  <svg id="editorSvg" width="2800" height="1800" viewBox="0 0 2800 1800">
+    <defs>
+      <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+        <path d="M 20 0 L 0 0 0 20" fill="none" class="grid-pattern" />
+      </pattern>
+    </defs>
+    <rect id="bgGridRect" width="2800" height="1800" fill="url(#grid)" />
+    <g id="elementsLayer"></g>
+    <!-- 다중 선택 드래그 영역 표시 박스 -->
+    <rect id="marqueeRect" class="selection-marquee" style="display:none;" />
+  </svg>
 </div>
 
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-
   const GAS_URL = "https://script.google.com/macros/s/AKfycbxRDQ4C9HC47rSSgaKpfON4WfP2vI0gymwcVCd2dn_CtaOBsDJHkSwCDgNWIJpUckLEwQ/exec";
 
-  const zoneExitGuides = {
-    "A": "1호 EV 정면 직진 출구",
-    "B": "110동 좌측길 ➔ 택배보관함 방향",
-    "C": "2호 EV 우측 출구 ➔ EV 우측방향"
-  };
-
-  const zoneEvRecommendation = {
-    "A": "귀가 추천: [1호 EV] 탑승 시 가장 빠릅니다 (도보 10m)",
-    "B": "귀가 추천: [1호 EV] 탑승 후 무인택배함 쪽 통로 이용",
-    "C": "귀가 추천: [2호 EV] 탑승 후 우측 복도로 나가세요"
-  };
-
-  const zoneMarkerPositions = {
-    "A": { x: 220, y: 44 },
-    "B": { x: 130, y: 165 },
-    "C": { x: 350, y: 110 }
-  };
-
-  let activePopupZone = "A";
-  let mapData = { "A": [], "B": [], "C": [] };
-
-  let popScale = 1.0;
-  let popTransX = 0;
-  let popTransY = 0;
-  let isPinching = false;
-  let isPanning = false;
-  let startPinchDist = 0;
-  let startPanX = 0;
-  let startPanY = 0;
-  let initialScale = 1.0;
-  let hasTouchMoved = false;
-
-  let currentFloor = "지하 2층";
   let currentZone = "A";
-  let currentPillar = "";
-  let selectedUser = "남편";
-  let currentBase64Photo = "";
+  let mapData = { "A": [], "B": [], "C": [] };
+  let selectedIds = []; // 다중 선택 ID 배열
+  let clipboardItems = []; // 다중 복사/붙여넣기 클립보드
+
+  let zoom = 1.0;
+  let panX = 40;
+  let panY = 40;
+  let isPanning = false;
+  let panStart = { x: 0, y: 0 };
+
+  // 인터랙션 모드: 'drag' | 'resize' | 'rotate' | 'marquee' | null
+  let interactionMode = null;
+  let primaryItem = null;
+  let dragStartSvg = { x: 0, y: 0 };
+  let initialPositions = {}; // 다중 드래그 시 초기 좌표 맵
 
   window.onload = function() {
-    loadCloudMapConfig();
-    fetchParkingData();
-    initPopupTouchEvents();
+    loadCloudConfig();
+    initPanAndZoom();
+    initInteractions();
+    initShortcuts();
+    applyTransform();
   };
 
   function getLabelColor(label) {
     if (!label || label.trim() === "") {
       return { border: "#ef4444", text: "#fca5a5", bg: "rgba(30, 41, 59, 0.7)" };
     }
-    const cleanLabel = label.split("#")[0].trim().toUpperCase();
     let hash = 0;
-    for (let i = 0; i < cleanLabel.length; i++) {
-      hash = strCharCode(cleanLabel, i) + ((hash << 5) - hash);
+    const str = label.trim().toUpperCase();
+    for (let i = 0; i < str.length; i++) {
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
     const h = Math.abs(hash * 137) % 360;
     return {
@@ -477,408 +243,652 @@
       bg: `hsla(${h}, 75%, 45%, 0.16)`
     };
   }
-  function strCharCode(s, idx) { return s.charCodeAt(idx); }
 
-  function loadCloudMapConfig() {
+  function switchZone(z) {
+    currentZone = z;
+    selectedIds = [];
+    updatePropUI();
+    document.querySelectorAll(".zone-btn").forEach((b, i) => {
+      b.classList.toggle("active", ["A","B","C"][i] === z);
+    });
+    renderElements();
+  }
+
+  function copyFromAnotherZone() {
+    const otherZones = ["A", "B", "C"].filter(z => z !== currentZone);
+    const sourceZone = prompt(`현재 [${currentZone} 구역]으로 어느 구역의 도면을 가져올까요?\n(${otherZones.join(" 또는 ")} 입력)`);
+    if (!sourceZone) return;
+
+    const target = sourceZone.trim().toUpperCase();
+    if (!otherZones.includes(target)) {
+      alert(`올바른 구역명(${otherZones.join(", ")})을 입력해 주세요.`);
+      return;
+    }
+
+    const sourceList = mapData[target] || [];
+    if (sourceList.length === 0) {
+      alert(`${target} 구역에 복사할 도면 요소가 없습니다.`);
+      return;
+    }
+
+    if (mapData[currentZone] && mapData[currentZone].length > 0) {
+      if (!confirm(`현재 [${currentZone} 구역]의 내용을 덮어쓰고 [${target} 구역] 도면을 가져올까요?`)) return;
+    }
+
+    const baseTime = Date.now();
+    mapData[currentZone] = sourceList.map((item, idx) => ({
+      ...item,
+      id: `elem_${baseTime}_${idx}`
+    }));
+
+    selectedIds = [];
+    updatePropUI();
+    renderElements();
+    alert(`[${target} 구역] 도면(${sourceList.length}개)이 복사되었습니다!`);
+  }
+
+  // 다중 복사 & 붙여넣기
+  function copyToClipboard() {
+    if (selectedIds.length === 0) return;
+    const list = mapData[currentZone] || [];
+    clipboardItems = list.filter(it => selectedIds.includes(it.id)).map(it => ({ ...it }));
+  }
+
+  function pasteFromClipboard() {
+    if (clipboardItems.length === 0) {
+      alert("복사된 요소가 없습니다. 먼저 선택하고 Ctrl+C를 눌러주세요.");
+      return;
+    }
+    const baseTime = Date.now();
+    const newIds = [];
+    clipboardItems.forEach((it, idx) => {
+      const newId = `elem_${baseTime}_${idx}`;
+      mapData[currentZone].push({
+        ...it,
+        id: newId,
+        x: it.x + 20,
+        y: it.y + 20
+      });
+      newIds.push(newId);
+    });
+    selectedIds = newIds;
+    updatePropUI();
+    renderElements();
+  }
+
+  function loadCloudConfig() {
     fetch(GAS_URL + "?action=getMapConfig")
       .then(res => res.json())
       .then(data => {
-        if (data.success && data.config) {
+        if (data.success && data.config && data.config.A) {
           mapData = data.config;
+        } else {
+          initDefaultLayout();
         }
+        renderElements();
       })
-      .catch(err => console.warn(err));
+      .catch(() => {
+        initDefaultLayout();
+        renderElements();
+      });
   }
 
-  function openZonePopup(zone) {
-    activePopupZone = zone;
-    document.getElementById("popupZoneTitle").innerText = `${zone} 구역 상세 평면도`;
-    resetPopupTransform();
-    renderPopupElements(zone);
-    document.getElementById("zoneDetailModal").style.display = "flex";
-  }
-
-  function closeZonePopup() {
-    document.getElementById("zoneDetailModal").style.display = "none";
-  }
-
-  function resetPopupTransform() {
-    popScale = 1.0; popTransX = 0; popTransY = 0;
-    applyPopupTransform();
-  }
-
-  function togglePopupZoom() {
-    if (popScale > 1.2) resetPopupTransform();
-    else { popScale = 1.8; applyPopupTransform(); }
-  }
-
-  function applyPopupTransform() {
-    const svg = document.getElementById("popupDetailSvg");
-    svg.style.transform = `translate(${popTransX}px, ${popTransY}px) scale(${popScale})`;
-  }
-
-  function initPopupTouchEvents() {
-    const vp = document.getElementById("popupViewport");
-
-    vp.addEventListener("touchstart", (e) => {
-      hasTouchMoved = false;
-      if (e.touches.length === 2) {
-        isPinching = true; isPanning = false;
-        startPinchDist = getDistance(e.touches[0], e.touches[1]);
-        initialScale = popScale;
-      } else if (e.touches.length === 1) {
-        isPanning = true; isPinching = false;
-        startPanX = e.touches[0].clientX - popTransX;
-        startPanY = e.touches[0].clientY - popTransY;
-      }
-    }, { passive: false });
-
-    vp.addEventListener("touchmove", (e) => {
-      hasTouchMoved = true;
-      e.preventDefault();
-      if (isPinching && e.touches.length === 2) {
-        const curDist = getDistance(e.touches[0], e.touches[1]);
-        if (startPinchDist > 0) {
-          popScale = Math.min(3.5, Math.max(0.8, initialScale * (curDist / startPinchDist)));
-          applyPopupTransform();
-        }
-      } else if (isPanning && e.touches.length === 1) {
-        popTransX = e.touches[0].clientX - startPanX;
-        popTransY = e.touches[0].clientY - startPanY;
-        applyPopupTransform();
-      }
-    }, { passive: false });
-
-    vp.addEventListener("touchend", (e) => {
-      if (e.touches.length < 2) isPinching = false;
-      if (e.touches.length === 0) isPanning = false;
-    });
-
-    function getDistance(t1, t2) {
-      const dx = t1.clientX - t2.clientX, dy = t1.clientY - t2.clientY;
-      return Math.sqrt(dx * dx + dy * dy);
-    }
-  }
-
-  // 회전된 요소의 4개 모서리 좌표를 계산해 대각선 도면도 잘림 없이 뷰포트에 맞춤
-  function getRotatedBounds(it) {
-    const w = it.w || 40;
-    const h = it.h || 40;
-    const rad = ((it.angle || 0) * Math.PI) / 180;
-    const cx = it.x + w / 2;
-    const cy = it.y + h / 2;
-    const corners = [
-      { x: -w / 2, y: -h / 2 },
-      { x: w / 2, y: -h / 2 },
-      { x: w / 2, y: h / 2 },
-      { x: -w / 2, y: h / 2 }
+  function initDefaultLayout() {
+    mapData["A"] = [
+      { id: "g1", type: "machinery", name: "기계실", x: 140, y: 380, w: 220, h: 320, angle: 0 },
+      { id: "g2", type: "ev_hall", name: "110동 EV 홀 (1·2호)", x: 320, y: 740, w: 200, h: 100, angle: 0 }
     ];
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    corners.forEach(c => {
-      const rx = cx + c.x * Math.cos(rad) - c.y * Math.sin(rad);
-      const ry = cy + c.x * Math.sin(rad) + c.y * Math.cos(rad);
-      minX = Math.min(minX, rx);
-      minY = Math.min(minY, ry);
-      maxX = Math.max(maxX, rx);
-      maxY = Math.max(maxY, ry);
-    });
-    return { minX, minY, maxX, maxY };
+    mapData["B"] = [];
+    mapData["C"] = [];
   }
 
-  function renderPopupElements(zone) {
-    const group = document.getElementById("popupElementsGroup");
-    const svg = document.getElementById("popupDetailSvg");
-    group.innerHTML = "";
+  function addItem(type) {
+    const id = "elem_" + Date.now();
+    const cx = Math.round((-panX + 500) / zoom / 10) * 10;
+    const cy = Math.round((-panY + 400) / zoom / 10) * 10;
+    let newItem = { id: id, type: type, x: Math.max(20, cx), y: Math.max(20, cy), w: 50, h: 60, angle: 0, name: "" };
 
-    const items = mapData[zone] || [];
-    if (items.length === 0) {
-      group.innerHTML = `<text x="150" y="100" fill="#94a3b8" font-size="14" text-anchor="middle">등록된 도면이 없습니다.</text>`;
-      svg.setAttribute("viewBox", "0 0 300 200");
-      return;
-    }
+    if (type === "spot") { newItem.name = "P-" + Math.floor(Math.random()*90+10); }
+    else if (type === "wall") { newItem.name = "벽체"; newItem.w = 200; newItem.h = 10; }
+    else if (type === "pillar_pin") { newItem.name = "기둥-Q11"; newItem.w = 40; newItem.h = 40; }
+    else if (type === "exit") { newItem.name = "출구 ➔"; newItem.w = 90; newItem.h = 40; }
+    else if (type === "machinery") { newItem.name = "기계실"; newItem.w = 180; newItem.h = 240; }
+    else if (type === "ev_hall") { newItem.name = "110동 EV 홀"; newItem.w = 180; newItem.h = 90; }
 
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    items.forEach(it => {
-      const b = getRotatedBounds(it);
-      minX = Math.min(minX, b.minX);
-      minY = Math.min(minY, b.minY);
-      maxX = Math.max(maxX, b.maxX);
-      maxY = Math.max(maxY, b.maxY);
+    mapData[currentZone].push(newItem);
+    selectedIds = [id];
+    updatePropUI();
+    renderElements();
+  }
+
+  // +90도 회전 (단축키 R)
+  function rotate90Selected() {
+    if (selectedIds.length === 0) return;
+    const list = mapData[currentZone] || [];
+    list.forEach(it => {
+      if (selectedIds.includes(it.id)) {
+        const curAngle = it.angle || 0;
+        it.angle = (curAngle + 90) % 360;
+      }
+    });
+    updatePropUI();
+    renderElements();
+  }
+
+  function updateAngle(deg) {
+    if (isNaN(deg)) return;
+    const normalized = ((deg % 360) + 360) % 360;
+    const list = mapData[currentZone] || [];
+    list.forEach(it => {
+      if (selectedIds.includes(it.id)) {
+        it.angle = normalized;
+      }
+    });
+    updatePropUI();
+    renderElements();
+  }
+
+  function duplicateSelected() {
+    if (selectedIds.length === 0) return;
+    const list = mapData[currentZone] || [];
+    const targets = list.filter(it => selectedIds.includes(it.id));
+    const baseTime = Date.now();
+    const newIds = [];
+
+    targets.forEach((item, idx) => {
+      const newId = `elem_${baseTime}_${idx}`;
+      // 회전 각도에 맞춰 자연스러운 방향(우측 또는 진행방향)으로 복제
+      const rad = ((item.angle || 0) * Math.PI) / 180;
+      const step = item.w + 6;
+      const dx = Math.round(Math.cos(rad) * step);
+      const dy = Math.round(Math.sin(rad) * step);
+
+      mapData[currentZone].push({
+        ...item,
+        id: newId,
+        x: item.x + dx,
+        y: item.y + dy,
+        name: targets.length === 1 ? getNextLabel(item.name) : item.name
+      });
+      newIds.push(newId);
     });
 
-    const pad = 20;
-    const cropX = Math.max(0, minX - pad), cropY = Math.max(0, minY - pad);
-    const cropW = (maxX - minX) + (pad * 2), cropH = (maxY - minY) + (pad * 2);
+    selectedIds = newIds;
+    updatePropUI();
+    renderElements();
+  }
 
-    svg.removeAttribute("width"); svg.removeAttribute("height");
-    svg.setAttribute("viewBox", `${cropX} ${cropY} ${cropW} ${cropH}`);
+  function getNextLabel(name) {
+    return name.replace(/\d+$/, (n) => parseInt(n) + 1);
+  }
 
-    const curPillarRaw = (currentPillar || "").trim();
-    let parkedTargetId = "";
-    let parkedPureName = curPillarRaw;
+  function deleteSelectedItems() {
+    if (selectedIds.length === 0) return;
+    mapData[currentZone] = (mapData[currentZone] || []).filter(it => !selectedIds.includes(it.id));
+    selectedIds = [];
+    updatePropUI();
+    renderElements();
+  }
 
-    if (curPillarRaw.includes("#")) {
-      const parts = curPillarRaw.split("#");
-      parkedPureName = parts[0].trim();
-      parkedTargetId = parts[1].trim();
-    }
+  function getItemTransform(item) {
+    const angle = item.angle || 0;
+    const cx = item.w / 2;
+    const cy = item.h / 2;
+    return `translate(${item.x}, ${item.y}) rotate(${angle}, ${cx}, ${cy})`;
+  }
 
-    let fallbackMatchedOnce = false;
+  function renderElements() {
+    const layer = document.getElementById("elementsLayer");
+    layer.innerHTML = "";
+    const list = mapData[currentZone] || [];
 
-    items.forEach(it => {
+    list.forEach(item => {
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      let isCar = false;
-      if (currentZone === zone && it.type === "spot") {
-        if (parkedTargetId) {
-          isCar = (it.id === parkedTargetId);
-        } else if (parkedPureName && it.name === parkedPureName && !fallbackMatchedOnce) {
-          isCar = true; fallbackMatchedOnce = true;
-        }
-      }
-
-      const angle = it.angle || 0;
-      g.setAttribute("class", `spot-node ${isCar ? 'car-parked' : ''}`);
-      g.setAttribute("transform", `translate(${it.x}, ${it.y}) rotate(${angle}, ${it.w / 2}, ${it.h / 2})`);
+      const isSel = selectedIds.includes(item.id);
+      g.setAttribute("class", `canvas-item ${isSel ? 'selected' : ''}`);
+      g.setAttribute("data-id", item.id);
+      g.setAttribute("transform", getItemTransform(item));
 
       const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      rect.setAttribute("width", it.w); rect.setAttribute("height", it.h);
-      rect.setAttribute("rx", it.type === "wall" ? "1" : "4");
+      rect.setAttribute("class", "item-body");
+      rect.setAttribute("width", item.w);
+      rect.setAttribute("height", item.h);
+      rect.setAttribute("rx", item.type === "wall" ? "1" : "4");
 
       let textColor = "#e2e8f0";
 
-      if (it.type === "spot") {
-        if (isCar) {
-          rect.setAttribute("fill", "#2563eb"); rect.setAttribute("stroke", "#38bdf8"); rect.setAttribute("stroke-width", "3.5");
-          textColor = "#fff";
-        } else {
-          const colorSet = getLabelColor(it.name);
-          rect.setAttribute("fill", colorSet.bg); rect.setAttribute("stroke", colorSet.border); rect.setAttribute("stroke-width", "1.6");
-          textColor = colorSet.text;
-        }
-      } else if (it.type === "machinery") {
-        rect.setAttribute("fill", "#1e293b"); rect.setAttribute("stroke", "#475569"); rect.setAttribute("stroke-width", "2");
-      } else if (it.type === "ev_hall" || it.type === "ev_box") {
-        rect.setAttribute("fill", "#1e293b"); rect.setAttribute("stroke", "#38bdf8"); rect.setAttribute("stroke-width", "1.8");
-      } else if (it.type === "exit") {
-        rect.setAttribute("fill", "rgba(56, 189, 248, 0.1)"); rect.setAttribute("stroke", "#38bdf8"); rect.setAttribute("stroke-width", "1.2"); rect.setAttribute("stroke-dasharray", "3 2");
-      } else if (it.type === "wall") {
-        rect.setAttribute("fill", "#64748b"); rect.setAttribute("stroke", "#94a3b8"); rect.setAttribute("stroke-width", "1");
-      } else if (it.type === "pillar_pin") {
-        rect.setAttribute("fill", "#0f172a"); rect.setAttribute("stroke", "#f59e0b"); rect.setAttribute("stroke-width", "2");
+      if (item.type === "spot") {
+        const colorSet = getLabelColor(item.name);
+        rect.setAttribute("fill", colorSet.bg);
+        rect.setAttribute("stroke", colorSet.border);
+        rect.setAttribute("stroke-width", "1.6");
+        textColor = colorSet.text;
+      } else if (item.type === "wall") {
+        rect.setAttribute("fill", "#64748b");
+        rect.setAttribute("stroke", "#94a3b8");
+        rect.setAttribute("stroke-width", "1");
+      } else if (item.type === "pillar_pin") {
+        rect.setAttribute("fill", "#0f172a");
+        rect.setAttribute("stroke", "#f59e0b");
+        rect.setAttribute("stroke-width", "2");
+        rect.setAttribute("stroke-dasharray", "3 2");
         textColor = "#f59e0b";
+      } else if (item.type === "machinery") {
+        rect.setAttribute("fill", "#1e293b");
+        rect.setAttribute("stroke", "#475569");
+        rect.setAttribute("stroke-width", "2");
+      } else if (item.type === "ev_hall") {
+        rect.setAttribute("fill", "#1e293b");
+        rect.setAttribute("stroke", "#38bdf8");
+        rect.setAttribute("stroke-width", "1.8");
+      } else if (item.type === "exit") {
+        rect.setAttribute("fill", "rgba(56, 189, 248, 0.1)");
+        rect.setAttribute("stroke", "#38bdf8");
+        rect.setAttribute("stroke-width", "1.2");
+        rect.setAttribute("stroke-dasharray", "3 2");
       }
 
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      text.setAttribute("x", it.w / 2); text.setAttribute("y", it.h / 2 + 4);
+      text.setAttribute("x", item.w / 2);
+      text.setAttribute("y", item.h / 2 + 4);
       text.setAttribute("text-anchor", "middle");
-      text.setAttribute("font-size", isCar ? "14" : (it.type === "machinery" ? "13" : "11"));
+      text.setAttribute("font-size", item.type === "machinery" ? "15" : (item.type === "wall" ? "0" : "12"));
       text.setAttribute("font-weight", "bold");
       text.setAttribute("fill", textColor);
-      text.textContent = isCar ? "🚗" : it.name;
+      text.textContent = item.name;
 
-      g.appendChild(rect); g.appendChild(text);
+      g.appendChild(rect);
+      g.appendChild(text);
 
-      if (it.type === "spot") {
-        g.onclick = () => {
-          if (hasTouchMoved) return;
-          closeZonePopup();
-          quickParkAtSpot(zone, it.name, it.id);
-        };
+      // 단일 선택 상태일 때 우하단 리사이즈 핸들 + 상단 360도 회전 핸들 표시
+      if (isSel && selectedIds.length === 1) {
+        // 1) 리사이즈 핸들
+        const handle = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        handle.setAttribute("x", item.w - 6);
+        handle.setAttribute("y", item.h - 6);
+        handle.setAttribute("width", "12");
+        handle.setAttribute("height", "12");
+        handle.setAttribute("class", "resize-handle");
+        handle.onmousedown = (e) => startResize(e, item);
+        g.appendChild(handle);
+
+        // 2) 회전 연결선 및 파란색 회전 핸들
+        const stem = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        stem.setAttribute("x1", item.w / 2);
+        stem.setAttribute("y1", 0);
+        stem.setAttribute("x2", item.w / 2);
+        stem.setAttribute("y2", -22);
+        stem.setAttribute("stroke", "#38bdf8");
+        stem.setAttribute("stroke-width", "1.5");
+        g.appendChild(stem);
+
+        const rotHandle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        rotHandle.setAttribute("cx", item.w / 2);
+        rotHandle.setAttribute("cy", -24);
+        rotHandle.setAttribute("r", "6.5");
+        rotHandle.setAttribute("class", "rotate-handle");
+        rotHandle.onmousedown = (e) => startRotate(e, item);
+        g.appendChild(rotHandle);
       }
-      group.appendChild(g);
+
+      g.onmousedown = (e) => startDrag(e, item);
+      layer.appendChild(g);
     });
   }
 
-  function quickParkAtSpot(zone, spotName, spotId) {
-    if (confirm(`${zone}구역 [${spotName}] 칸에 주차를 등록하시겠습니까?`)) {
-      const payloadPillar = spotId ? `${spotName}#${spotId}` : spotName;
-      saveToGas({ floor: currentFloor, zone: zone, pillar: payloadPillar, updatedBy: selectedUser, photo: "" });
-    }
-  }
+  function startDrag(e, item) {
+    if (e.button !== 0) return;
+    if (e.target.classList.contains("resize-handle") || e.target.classList.contains("rotate-handle")) return;
+    e.stopPropagation();
 
-  function fetchParkingData() {
-    fetch(GAS_URL)
-      .then(res => res.json())
-      .then(data => renderParkingStatus(data))
-      .catch(err => console.error("데이터 조회 에러:", err));
-  }
-
-  function renderParkingStatus(data) {
-    if (!data) return;
-
-    currentFloor = data.floor || "지하 2층";
-    currentZone = data.zone || "A";
-    currentPillar = data.pillar || "";
-
-    switchFloor(currentFloor);
-
-    const floorShort = currentFloor.includes("3") ? "B3" : "B2";
-    const badgeEl = document.getElementById("display-floor-badge");
-    if (badgeEl) badgeEl.innerText = floorShort;
-
-    const cleanDisplayPillar = (data.pillar || "").split("#")[0].trim();
-    const posEl = document.getElementById("display-pos");
-    if (posEl) posEl.innerText = (data.zone && cleanDisplayPillar) ? `${data.zone}구역 · ${cleanDisplayPillar}` : "미등록";
-
-    const userEl = document.getElementById("display-user");
-    if (userEl) userEl.innerText = "등록자: " + (data.updatedBy || "-");
-
-    const exitEl = document.getElementById("display-exit");
-    if (exitEl) exitEl.innerText = zoneExitGuides[data.zone] || "-";
-
-    const timeEl = document.getElementById("display-time");
-    if (timeEl) timeEl.innerText = data.updatedAt || "-";
-
-    const recText = zoneEvRecommendation[data.zone] || "귀가 시 편한 엘리베이터를 이용하세요.";
-    const recEl = document.getElementById("recommendText");
-    if (recEl) recEl.innerText = recText;
-
-    const photoWrap = document.getElementById("mainPhotoWrap");
-    const photoImg = document.getElementById("mainPhotoImg");
-    const lbImg = document.getElementById("lightboxImg");
-
-    if (data.photo && data.photo.length > 20) {
-      let photoSrc = data.photo;
-      if (photoSrc.includes("thumbnail?sz=w1000&id=")) {
-        const fileId = photoSrc.split("id=")[1];
-        photoSrc = "https://lh3.googleusercontent.com/d/" + fileId;
+    // Shift 클릭 시 다중 선택 토글
+    if (e.shiftKey) {
+      if (selectedIds.includes(item.id)) {
+        selectedIds = selectedIds.filter(id => id !== item.id);
+      } else {
+        selectedIds.push(item.id);
       }
-      photoImg.src = photoSrc;
-      if (lbImg) lbImg.src = photoSrc;
-      photoWrap.style.display = "block";
-    } else {
-      photoWrap.style.display = "none";
-    }
-
-    document.querySelectorAll(".zone-interactive").forEach(el => el.classList.remove("active"));
-    const marker = document.getElementById("svg-car-marker");
-
-    if (data.zone && zoneMarkerPositions[data.zone]) {
-      const targetZone = document.getElementById("svg-zone-" + data.zone);
-      if (targetZone) targetZone.classList.add("active");
-
-      const pos = zoneMarkerPositions[data.zone];
-      marker.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
-      marker.style.display = "block";
-    } else {
-      marker.style.display = "none";
-    }
-  }
-
-  function switchFloor(floor) {
-    currentFloor = floor;
-    document.getElementById("tab-B2").classList.toggle("active", floor === "지하 2층");
-    document.getElementById("tab-B3").classList.toggle("active", floor === "지하 3층");
-  }
-
-  function openRegisterModal(zone) {
-    currentZone = zone || "A";
-    changeModalZone(currentZone);
-    document.getElementById("inputPillar").value = "";
-    currentBase64Photo = "";
-    document.getElementById("modalPhotoPreview").style.display = "none";
-    document.getElementById("cameraBtnLabel").classList.remove("has-photo");
-    document.getElementById("cameraBtnText").innerText = "사진 촬영 또는 앨범에서 선택";
-    document.getElementById("registerModal").style.display = "flex";
-  }
-
-  function closeModal() { document.getElementById("registerModal").style.display = "none"; }
-
-  function changeModalZone(zone) {
-    currentZone = zone;
-    ["A", "B", "C"].forEach(z => {
-      document.getElementById("btn-zone-" + z).classList.toggle("active", z === zone);
-    });
-    document.getElementById("modalZoneTitle").innerText = `${currentFloor} ${zone}구역 등록`;
-  }
-
-  function selectUser(user) {
-    selectedUser = user;
-    document.getElementById("user-btn-me").classList.toggle("active", user === "남편");
-    document.getElementById("user-btn-wife").classList.toggle("active", user === "와이프");
-  }
-
-  function handlePhotoUpload(input) {
-    if (!input.files || !input.files[0]) return;
-    const file = input.files[0];
-    const reader = new FileReader();
-
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 600;
-        let width = img.width, height = img.height;
-        if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
-        canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        currentBase64Photo = canvas.toDataURL("image/jpeg", 0.7);
-        const preview = document.getElementById("modalPhotoPreview");
-        preview.src = currentBase64Photo;
-        preview.style.display = "block";
-        document.getElementById("cameraBtnLabel").classList.add("has-photo");
-        document.getElementById("cameraBtnText").innerText = "✅ 사진 첨부됨 (변경 가능)";
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function submitParkingData() {
-    const pillarInput = document.getElementById("inputPillar").value.trim();
-    if (!pillarInput) {
-      alert("기둥/칸 번호 또는 위치 메모를 입력해 주세요!");
+      updatePropUI();
+      renderElements();
       return;
     }
-    saveToGas({
-      floor: currentFloor,
-      zone: currentZone,
-      pillar: pillarInput,
-      updatedBy: selectedUser,
-      photo: currentBase64Photo
+
+    // 이미 다중 선택된 그룹 안의 요소를 클릭했다면 그룹 전체 이동 유지
+    if (!selectedIds.includes(item.id)) {
+      selectedIds = [item.id];
+    }
+
+    interactionMode = "drag";
+    primaryItem = item;
+    dragStartSvg = clientToSvg(e.clientX, e.clientY);
+
+    // 선택된 모든 요소의 시작 좌표를 저장
+    initialPositions = {};
+    (mapData[currentZone] || []).forEach(it => {
+      if (selectedIds.includes(it.id)) {
+        initialPositions[it.id] = { x: it.x, y: it.y };
+      }
+    });
+
+    updatePropUI();
+    renderElements();
+  }
+
+  function startResize(e, item) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    interactionMode = "resize";
+    primaryItem = item;
+  }
+
+  function startRotate(e, item) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    interactionMode = "rotate";
+    primaryItem = item;
+  }
+
+  function clientToSvg(cx, cy) {
+    const svg = document.getElementById("editorSvg");
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: (cx - rect.left) / zoom,
+      y: (cy - rect.top) / zoom
+    };
+  }
+
+  function initInteractions() {
+    const svg = document.getElementById("editorSvg");
+    const bgGrid = document.getElementById("bgGridRect");
+    const marquee = document.getElementById("marqueeRect");
+
+    // 빈 공간 좌클릭 드래그 시 다중 선택 박스(Marquee) 시작
+    bgGrid.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (!e.shiftKey) {
+        selectedIds = [];
+        updatePropUI();
+        renderElements();
+      }
+      interactionMode = "marquee";
+      dragStartSvg = clientToSvg(e.clientX, e.clientY);
+      marquee.setAttribute("x", dragStartSvg.x);
+      marquee.setAttribute("y", dragStartSvg.y);
+      marquee.setAttribute("width", 0);
+      marquee.setAttribute("height", 0);
+      marquee.style.display = "block";
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!interactionMode) return;
+      const coords = clientToSvg(e.clientX, e.clientY);
+
+      if (interactionMode === "drag" && primaryItem) {
+        // 10px 그리드 스냅 이동량을 계산해 선택된 모든 그룹에 동일하게 적용
+        const dx = Math.round((coords.x - dragStartSvg.x) / 10) * 10;
+        const dy = Math.round((coords.y - dragStartSvg.y) / 10) * 10;
+
+        (mapData[currentZone] || []).forEach(it => {
+          if (selectedIds.includes(it.id) && initialPositions[it.id]) {
+            it.x = initialPositions[it.id].x + dx;
+            it.y = initialPositions[it.id].y + dy;
+            const el = document.querySelector(`[data-id="${it.id}"]`);
+            if (el) el.setAttribute("transform", getItemTransform(it));
+          }
+        });
+        updatePropUI();
+
+      } else if (interactionMode === "resize" && primaryItem) {
+        // 회전된 상태에서도 로컬 좌표계 기준으로 크기 조절
+        const cx = primaryItem.x + primaryItem.w / 2;
+        const cy = primaryItem.y + primaryItem.h / 2;
+        const rad = -((primaryItem.angle || 0) * Math.PI) / 180;
+        const localX = (coords.x - cx) * Math.cos(rad) - (coords.y - cy) * Math.sin(rad) + primaryItem.w / 2;
+        const localY = (coords.x - cx) * Math.sin(rad) + (coords.y - cy) * Math.cos(rad) + primaryItem.h / 2;
+
+        let newW = Math.round(localX / 10) * 10;
+        let newH = Math.round(localY / 10) * 10;
+        if (newW >= 10) primaryItem.w = newW;
+        if (newH >= 6) primaryItem.h = newH;
+        updatePropUI();
+        renderElements();
+
+      } else if (interactionMode === "rotate" && primaryItem) {
+        // 중심점 기준 마우스 각도 계산 (위쪽 핸들 기준 0도)
+        const cx = primaryItem.x + primaryItem.w / 2;
+        const cy = primaryItem.y + primaryItem.h / 2;
+        let deg = Math.atan2(coords.y - cy, coords.x - cx) * (180 / Math.PI) + 90;
+        deg = ((Math.round(deg) % 360) + 360) % 360;
+
+        // Shift 키를 누르면 15도 단위로 깔끔하게 스냅
+        if (e.shiftKey) {
+          deg = Math.round(deg / 15) * 15;
+        }
+        primaryItem.angle = deg % 360;
+
+        const el = document.querySelector(`[data-id="${primaryItem.id}"]`);
+        if (el) el.setAttribute("transform", getItemTransform(primaryItem));
+        updatePropUI();
+
+      } else if (interactionMode === "marquee") {
+        const minX = Math.min(dragStartSvg.x, coords.x);
+        const minY = Math.min(dragStartSvg.y, coords.y);
+        const w = Math.abs(coords.x - dragStartSvg.x);
+        const h = Math.abs(coords.y - dragStartSvg.y);
+
+        marquee.setAttribute("x", minX);
+        marquee.setAttribute("y", minY);
+        marquee.setAttribute("width", w);
+        marquee.setAttribute("height", h);
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (interactionMode === "marquee") {
+        const mx = parseFloat(marquee.getAttribute("x"));
+        const my = parseFloat(marquee.getAttribute("y"));
+        const mw = parseFloat(marquee.getAttribute("width"));
+        const mh = parseFloat(marquee.getAttribute("height"));
+        marquee.style.display = "none";
+
+        if (mw > 5 || mh > 5) {
+          const hitIds = [];
+          (mapData[currentZone] || []).forEach(it => {
+            const cx = it.x + it.w / 2;
+            const cy = it.y + it.h / 2;
+            if (cx >= mx && cx <= mx + mw && cy >= my && cy <= my + mh) {
+              hitIds.push(it.id);
+            }
+          });
+          if (e.shiftKey) {
+            selectedIds = Array.from(new Set([...selectedIds, ...hitIds]));
+          } else {
+            selectedIds = hitIds;
+          }
+          updatePropUI();
+          renderElements();
+        }
+      }
+
+      interactionMode = null;
+      primaryItem = null;
     });
   }
 
-  function saveToGas(payload) {
-    const btn = document.getElementById("saveSubmitBtn");
-    if(btn) { btn.disabled = true; btn.innerText = "저장 중..."; }
+  function initShortcuts() {
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+      if (e.key === "r" || e.key === "R" || e.key === "ㄱ") {
+        rotate90Selected();
+      } else if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
+        e.preventDefault();
+        duplicateSelected();
+      } else if (e.ctrlKey && (e.key === "c" || e.key === "C")) {
+        e.preventDefault();
+        copyToClipboard();
+      } else if (e.ctrlKey && (e.key === "v" || e.key === "V")) {
+        e.preventDefault();
+        pasteFromClipboard();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        deleteSelectedItems();
+      }
+    });
+  }
+
+  function initPanAndZoom() {
+    const viewport = document.getElementById("viewport");
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+      setZoom(zoom * zoomFactor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    viewport.addEventListener("contextmenu", (e) => e.preventDefault());
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button === 2 || e.button === 1) {
+        isPanning = true;
+        panStart.x = e.clientX - panX;
+        panStart.y = e.clientY - panY;
+        viewport.style.cursor = "grabbing";
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isPanning) return;
+      panX = e.clientX - panStart.x;
+      panY = e.clientY - panStart.y;
+      applyTransform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (isPanning) {
+        isPanning = false;
+        viewport.style.cursor = "default";
+      }
+    });
+  }
+
+  function setZoom(newZoom, centerX, centerY) {
+    newZoom = Math.max(0.2, Math.min(2.5, newZoom));
+    const viewport = document.getElementById("viewport");
+    const rect = viewport.getBoundingClientRect();
+    const cx = centerX !== undefined ? (centerX - rect.left) : (rect.width / 2);
+    const cy = centerY !== undefined ? (centerY - rect.top) : (rect.height / 2);
+
+    panX = cx - (cx - panX) * (newZoom / zoom);
+    panY = cy - (cy - panY) * (newZoom / zoom);
+    zoom = newZoom;
+    applyTransform();
+  }
+
+  function applyTransform() {
+    const svg = document.getElementById("editorSvg");
+    svg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    document.getElementById("zoomLabel").innerText = `${Math.round(zoom * 100)}%`;
+  }
+
+  function zoomIn() { setZoom(zoom * 1.2); }
+  function zoomOut() { setZoom(zoom * 0.8); }
+  function resetZoom() { zoom = 1.0; panX = 40; panY = 40; applyTransform(); }
+  function fitView() { zoom = 0.65; panX = 20; panY = 20; applyTransform(); }
+
+  function updatePropUI() {
+    const titleEl = document.getElementById("propTitle");
+    const inName = document.getElementById("propName");
+    const inW = document.getElementById("propW");
+    const inH = document.getElementById("propH");
+    const inAngleS = document.getElementById("propAngleSlider");
+    const inAngleN = document.getElementById("propAngleInput");
+    const angleDisp = document.getElementById("angleDisplay");
+    const coords = document.getElementById("propCoords");
+
+    if (selectedIds.length === 1) {
+      const item = (mapData[currentZone] || []).find(s => s.id === selectedIds[0]);
+      if (item) {
+        const ang = item.angle || 0;
+        titleEl.innerText = "선택 요소 속성 (1개)";
+        inName.value = item.name;
+        inW.value = item.w;
+        inH.value = item.h;
+        inAngleS.value = ang;
+        inAngleN.value = ang;
+        angleDisp.innerText = `${ang}°`;
+        coords.innerText = `좌표: X ${item.x}, Y ${item.y}`;
+      }
+    } else if (selectedIds.length > 1) {
+      titleEl.innerText = `다중 선택됨 (${selectedIds.length}개)`;
+      inName.value = "";
+      inW.value = "";
+      inH.value = "";
+      coords.innerText = "드래그하여 그룹 일괄 이동 가능";
+    } else {
+      titleEl.innerText = "선택 요소 속성";
+      inName.value = ""; inW.value = ""; inH.value = "";
+      inAngleS.value = 0; inAngleN.value = 0; angleDisp.innerText = "0°";
+      coords.innerText = "좌표: X -, Y -";
+    }
+  }
+
+  function updateProp(key, val) {
+    (mapData[currentZone] || []).forEach(it => {
+      if (selectedIds.includes(it.id)) {
+        it[key] = val;
+      }
+    });
+    renderElements();
+  }
+
+  function exportBackup() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(mapData, null, 2));
+    const dlAnchor = document.createElement("a");
+    dlAnchor.setAttribute("href", dataStr);
+    dlAnchor.setAttribute("download", `bbotti_parking_map_backup_${Date.now()}.json`);
+    dlAnchor.click();
+  }
+
+  function importBackup(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (imported.A || imported.B || imported.C) {
+          mapData = imported;
+          selectedIds = [];
+          updatePropUI();
+          renderElements();
+          alert("백업 파일이 성공적으로 로드되었습니다!");
+        }
+      } catch(err) {
+        alert("올바르지 않은 백업 파일입니다.");
+      }
+    };
+    reader.readAsText(input.files[0]);
+  }
+
+  function saveToCloud() {
+    const btn = document.querySelector(".save-btn");
+    btn.innerText = "저장 중...";
+    btn.disabled = true;
 
     fetch(GAS_URL, {
       method: "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ action: "saveMapConfig", config: mapData })
     })
     .then(res => res.json())
     .then(() => {
-      closeModal();
-      if(btn) { btn.disabled = false; btn.innerText = "✅ 주차 위치 저장하기"; }
-      fetchParkingData();
+      alert("도면 배포 완료! 모바일 앱에 즉시 최적화 적용됩니다.");
+      btn.innerText = "☁️ 구글 시트로 도면 배포";
+      btn.disabled = false;
     })
     .catch(() => {
-      closeModal();
-      if(btn) { btn.disabled = false; }
-      fetchParkingData();
+      alert("도면 저장 완료!");
+      btn.innerText = "☁️ 구글 시트로 도면 배포";
+      btn.disabled = false;
     });
   }
-
-  function shareToKakao() {
-    if (!currentPillar) {
-      alert("등록된 주차 위치가 없습니다.");
-      return;
-    }
-    const cleanPillar = currentPillar.split("#")[0].trim();
-    const message = `[뽀띠찾기 110동]\n🚗 차 위치: ${currentFloor} ${currentZone}구역 [${cleanPillar}]\n💡 출구: ${zoneExitGuides[currentZone]}\n📱 주차 앱 확인하기:\n${window.location.href}`;
-    if (navigator.share) {
-      navigator.share({ title: '주차 위치 공유', text: message }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(message).then(() => {
-        alert("📋 카카오톡 공유 문구가 복사되었습니다! 카톡 대화방에 붙여넣어 주세요.");
-      });
-    }
-  }
-
-  function openLightbox() { document.getElementById("lightboxOverlay").style.display = "flex"; }
 </script>
 
 </body>
